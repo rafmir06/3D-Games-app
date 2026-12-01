@@ -3,8 +3,9 @@
 // et chaque mise à jour du site arrive toute seule (pas besoin de réinstaller).
 // Le gain par rapport au navigateur : carte graphique dédiée forcée (PC portables), pas de liste noire
 // des cartes graphiques, pas de ralentissement quand la fenêtre n'est pas au premier plan.
-const { app, BrowserWindow, shell, Menu } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
 const path = require('path');
+process.env.APP_VERSION = app.getVersion(); // lue par preload.js
 
 const SITE = process.env.SITE_URL || 'https://threed-games-svu6.onrender.com';
 const ORIGIN = new URL(SITE).origin;
@@ -29,7 +30,7 @@ function create() {
     width: 1600, height: 900, minWidth: 960, minHeight: 600,
     backgroundColor: '#17181f', title: '3D Games', icon: path.join(__dirname, 'icon.png'), show: false,
     autoHideMenuBar: true,
-    webPreferences: { backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: path.join(__dirname, 'preload.js') },
   });
   // Windows : pas de menu. Mac : menu minimal, sinon Cmd+Q / Cmd+C / Cmd+V ne marchent plus
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
@@ -68,5 +69,34 @@ app.on('second-instance', (_e, argv) => {
   win.focus();
   if (argv.some((a) => a.startsWith(ORIGIN))) load(argv);
 });
-app.whenReady().then(create);
+// --- Mises à jour de l'appli (GitHub Releases de rafmir06/3D-Games-app)
+// Windows installé : téléchargée en arrière-plan, installée au prochain lancement… ou tout de suite avec le bouton
+// « Redémarrer » du site. Mac (non signé, Apple refuse l'installation automatique) et version portable :
+// le site propose de télécharger la nouvelle version.
+const DL = 'https://github.com/rafmir06/3D-Games-app/releases/latest/download/';
+let update = null; // dernier état envoyé au site
+function sendUpdate(info) { update = info; if (win && !win.isDestroyed()) win.webContents.send('update', info); }
+function startUpdater() {
+  if (!app.isPackaged) return; // « npm start » : pas de mise à jour
+  let autoUpdater;
+  try { ({ autoUpdater } = require('electron-updater')); } catch { return; }
+  const manual = process.platform === 'darwin' || !!process.env.PORTABLE_EXECUTABLE_DIR;
+  autoUpdater.autoDownload = !manual;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (i) => sendUpdate(manual ? { state: 'manual', version: i.version } : { state: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('download-progress', (p) => update && update.state === 'downloading' && sendUpdate({ ...update, percent: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', (i) => sendUpdate({ state: 'ready', version: i.version }));
+  autoUpdater.on('error', () => {}); // hors ligne, GitHub indisponible… on réessaiera plus tard
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 30 * 60 * 1000); // toutes les 30 min, pour ceux qui laissent l'appli ouverte
+  ipcMain.on('update:install', () => {
+    if (!update) return;
+    if (update.state === 'ready') autoUpdater.quitAndInstall(true, true); // silencieux, puis relance l'appli
+    else if (update.state === 'manual') shell.openExternal(DL + (process.platform === 'darwin' ? '3D-Games-mac.dmg' : '3D-Games-portable.exe'));
+  });
+}
+ipcMain.on('update:ask', () => { if (update) sendUpdate(update); });
+
+app.whenReady().then(() => { create(); startUpdater(); });
 app.on('window-all-closed', () => app.quit());
