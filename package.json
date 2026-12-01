@@ -1,0 +1,35 @@
+{
+  "name": "3d-games-desktop",
+  "productName": "3D Games",
+  "version": "1.0.0",
+  "description": "3D Games en application Windows / Mac (même serveur que le site : on joue avec les joueurs du navigateur)",
+  "main": "main.js",
+  "private": true,
+  "author": "Rafael",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "fr.threedgames.app",
+    "productName": "3D Games",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "offline.html", "icon.png"],
+    "publish": { "provider": "github", "owner": "rafmir06", "repo": "3D-Games-app", "releaseType": "release" },
+    "win": { "icon": "icon.png", "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": true, "shortcutName": "3D Games", "artifactName": "3D-Games-Setup.exe" },
+    "portable": { "artifactName": "3D-Games-portable.exe" },
+    "mac": {
+      "icon": "icon.png",
+      "category": "public.app-category.games",
+      "identity": "-",
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "artifactName": "3D-Games-mac.${ext}"
+    }
+  }
+}

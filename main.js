@@ -1,0 +1,71 @@
+// 3D Games en application Windows (Electron).
+// La fenêtre ouvre le site en ligne : mêmes rooms, même serveur que les joueurs du navigateur,
+// et chaque mise à jour du site arrive toute seule (pas besoin de réinstaller).
+// Le gain par rapport au navigateur : carte graphique dédiée forcée (PC portables), pas de liste noire
+// des cartes graphiques, pas de ralentissement quand la fenêtre n'est pas au premier plan.
+const { app, BrowserWindow, shell, Menu } = require('electron');
+const path = require('path');
+
+const SITE = process.env.SITE_URL || 'https://threed-games-svu6.onrender.com';
+const ORIGIN = new URL(SITE).origin;
+
+// --- Réglages de performance (avant que l'appli soit prête)
+app.commandLine.appendSwitch('force_high_performance_gpu'); // PC portable : la vraie carte graphique, pas la puce intégrée
+app.commandLine.appendSwitch('ignore-gpu-blocklist');        // pas de rendu logiciel (très lent) sur les cartes « non reconnues »
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+// Images/s non bridées à la fréquence de l'écran : seulement si on le demande (chauffe et batterie)
+if (process.argv.includes('--uncapped')) { app.commandLine.appendSwitch('disable-frame-rate-limit'); app.commandLine.appendSwitch('disable-gpu-vsync'); }
+
+// Un seul exemplaire de l'appli : un 2e lancement remet la fenêtre existante au premier plan
+if (!app.requestSingleInstanceLock()) app.quit();
+
+let win = null;
+function create() {
+  win = new BrowserWindow({
+    width: 1600, height: 900, minWidth: 960, minHeight: 600,
+    backgroundColor: '#17181f', title: '3D Games', icon: path.join(__dirname, 'icon.png'), show: false,
+    autoHideMenuBar: true,
+    webPreferences: { backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, spellcheck: false },
+  });
+  // Windows : pas de menu. Mac : menu minimal, sinon Cmd+Q / Cmd+C / Cmd+V ne marchent plus
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
+  win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  load();
+  // Pas de connexion (ou serveur qui se réveille) : page d'attente qui réessaie
+  win.webContents.on('did-fail-load', (_e, code, _d, url, isMain) => {
+    if (isMain && code !== -3) win.loadFile(path.join(__dirname, 'offline.html'), { query: { site: SITE } });
+  });
+  // Liens vers un autre site : dans le navigateur ; liens du jeu (invitation ?room=) : dans l'appli
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(ORIGIN)) win.loadURL(url); else shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(ORIGIN) && !url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); }
+  });
+  // F11 (Mac : Ctrl+Cmd+F) = plein écran, F5 / Ctrl+R = recharger, Ctrl+F5 = recharger sans le cache, F12 = outils (diagnostic)
+  win.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return;
+    if (i.key === 'F11' || (i.meta && i.control && i.key.toLowerCase() === 'f')) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
+    else if (i.key === 'F5' && i.control) { win.webContents.reloadIgnoringCache(); e.preventDefault(); }
+    else if (i.key === 'F5' || (i.control && i.key.toLowerCase() === 'r')) { win.webContents.reload(); e.preventDefault(); }
+    else if (i.key === 'F12') { win.webContents.toggleDevTools(); e.preventDefault(); }
+  });
+}
+// Lien d'invitation passé en argument (ex. glissé sur le raccourci) : on ouvre directement la room
+function load(argv = process.argv) {
+  const link = argv.find((a) => a.startsWith(ORIGIN));
+  win.loadURL(link || SITE);
+}
+
+app.on('second-instance', (_e, argv) => {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+  if (argv.some((a) => a.startsWith(ORIGIN))) load(argv);
+});
+app.whenReady().then(create);
+app.on('window-all-closed', () => app.quit());
