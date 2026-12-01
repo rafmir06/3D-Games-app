@@ -16,8 +16,9 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
-// Images/s non bridées à la fréquence de l'écran : seulement si on le demande (chauffe et batterie)
-if (process.argv.includes('--uncapped')) { app.commandLine.appendSwitch('disable-frame-rate-limit'); app.commandLine.appendSwitch('disable-gpu-vsync'); }
+// Images/s non bridées : avec la carte graphique dédiée forcée, Chromium se cale sur 60 images/s même sur un
+// écran 144 Hz (mesuré sur le PC de Rafael : 54 → 211 images/s). « --capped » remet la limite (chauffe, batterie).
+if (!process.argv.includes('--capped')) { app.commandLine.appendSwitch('disable-frame-rate-limit'); app.commandLine.appendSwitch('disable-gpu-vsync'); }
 
 // Un seul exemplaire de l'appli : un 2e lancement remet la fenêtre existante au premier plan
 if (!app.requestSingleInstanceLock()) app.quit();
