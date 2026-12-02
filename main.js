@@ -97,6 +97,7 @@ function startUpdater() {
   });
 }
 ipcMain.on('update:ask', () => { if (update) sendUpdate(update); });
+ipcMain.on('win:fullscreen', (_e, on) => { if (win && !win.isDestroyed() && win.isFullScreen() !== !!on) win.setFullScreen(!!on); });
 
 app.whenReady().then(() => { create(); startUpdater(); });
 app.on('window-all-closed', () => app.quit());
