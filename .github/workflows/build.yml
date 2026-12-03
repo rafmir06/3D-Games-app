@@ -12,8 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Mac : runner Intel (macos-13) ; les Mac à puce Apple de GitHub (macos-latest) manquaient de place et annulaient le job
-        os: [windows-latest, macos-13]
+        # Mac : macos-14 (puce Apple). L'ancien runner Intel macos-13 n'est plus fourni par GitHub : la v1.0.3 Mac est
+        # restée en file d'attente sans jamais démarrer.
+        os: [windows-latest, macos-14]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +27,14 @@ jobs:
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Mac (place libérée)
+        if: runner.os == 'macOS'
+        # Le .dmg universel demande plusieurs Go : on enlève ce que la machine a en trop (machine jetable)
+        run: |
+          df -h /
+          sudo rm -rf ~/Library/Android/sdk /Users/runner/.dotnet /usr/local/share/powershell || true
+          xcrun simctl delete all || true
+          df -h /
       - name: Mac
         if: runner.os == 'macOS'
         run: npx electron-builder --mac --publish always
