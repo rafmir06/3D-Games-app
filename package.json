@@ -1,7 +1,7 @@
 {
   "name": "3d-games-desktop",
   "productName": "3D Games",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "3D Games en application Windows / Mac (même serveur que le site : on joue avec les joueurs du navigateur)",
   "main": "main.js",
   "private": true,

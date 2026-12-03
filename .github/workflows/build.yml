@@ -12,9 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Mac : macos-14 (puce Apple). L'ancien runner Intel macos-13 n'est plus fourni par GitHub : la v1.0.3 Mac est
-        # restée en file d'attente sans jamais démarrer.
-        os: [windows-latest, macos-14]
+        # Mac : macos-latest (puce Apple). macos-13 n'est plus fourni (la v1.0.3 Mac est restée en file d'attente) et
+        # macos-14 est refusé (« configuration not supported », v1.0.4). L'étape « place libérée » évite le manque de place.
+        os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
